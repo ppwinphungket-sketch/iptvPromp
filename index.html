@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f1a" />
+    <title>Spatial Hybrid IPTV — Live TV &amp; Series</title>
+    <meta
+      name="description"
+      content="Hybrid IPTV web app combining Live TV and Series in a Spatial UI / visionOS 3D Glassmorphism interface."
+    />
+    <meta property="og:title" content="Spatial Hybrid IPTV — Live TV &amp; Series" />
+    <meta
+      property="og:description"
+      content="Hybrid IPTV web app combining Live TV and Series in a Spatial UI / visionOS 3D Glassmorphism interface."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- ฟอนต์ระบบ (System Fonts: SF Pro / Segoe UI / Noto Sans Thai fallback) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- สไตล์หลัก (จะสร้างในขั้นตอนถัดไป) -->
+    <link rel="stylesheet" href="style.css" />
+
+    <!-- HLS.js สำหรับเล่นสตรีม .m3u8 -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  </head>
+
+  <body data-theme="spatial-dark">
+    <!-- เลเยอร์แสงพื้นหลัง Spatial Ambient -->
+    <div class="ambient-backdrop" aria-hidden="true">
+      <span class="ambient-orb ambient-orb-1"></span>
+      <span class="ambient-orb ambient-orb-2"></span>
+      <span class="ambient-orb ambient-orb-3"></span>
+    </div>
+
+    <!-- โครงแอปพลิเคชันหลัก -->
+    <div id="appShell" class="app-shell" data-active-mode="series">
+      <!-- แถบสลับโหมดแนวตั้งซ้ายสุด -->
+      <nav id="modeRail" class="mode-rail glass-surface" aria-label="สลับโหมดการใช้งาน">
+        <div class="rail-brand" title="Spatial Hybrid IPTV" aria-label="Spatial Hybrid IPTV">
+          <span class="rail-brand-mark" aria-hidden="true">IPTV</span>
+        </div>
+
+        <div class="rail-modes" role="tablist" aria-orientation="vertical" aria-label="โหมดหลัก">
+          <button
+            type="button"
+            id="modeTvBtn"
+            class="mode-btn"
+            role="tab"
+            data-mode="tv"
+            aria-selected="false"
+            aria-controls="tvView"
+            title="Live TV"
+          >
+            <span class="mode-icon" aria-hidden="true">📺</span>
+            <span class="mode-label">Live TV</span>
+          </button>
+
+          <button
+            type="button"
+            id="modeSeriesBtn"
+            class="mode-btn is-active"
+            role="tab"
+            data-mode="series"
+            aria-selected="true"
+            aria-controls="seriesView"
+            title="Series"
+          >
+            <span class="mode-icon" aria-hidden="true">🎬</span>
+            <span class="mode-label">Series</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- พื้นที่เนื้อหาหลัก -->
+      <main id="workspace" class="workspace">
+        <!-- =========================================================
+             โหมด Series (#seriesView) — 3 คอลัมน์สมดุล (22% / 48% / 30%)
+             ========================================================= -->
+        <section
+          id="seriesView"
+          class="view-panel series-view is-active"
+          role="tabpanel"
+          aria-labelledby="modeSeriesBtn"
+        >
+          <!-- คอลัมน์ซ้าย (22%): คลังซีรีส์ -->
+          <aside
+            id="libraryPanel"
+            class="library-panel glass-panel"
+            data-col-width="22%"
+            aria-label="คลังซีรีส์"
+          >
+            <header class="library-header">
+              <div class="library-title-row">
+                <h1 class="panel-title">คลังซีรีส์</h1>
+                <span id="seriesCount" class="count-badge" aria-live="polite">0 เรื่อง</span>
+              </div>
+
+              <div class="library-actions" role="toolbar" aria-label="จัดการคลังซีรีส์">
+                <label class="action-btn action-btn-primary" for="seriesM3uInput" title="เพิ่มไฟล์ M3U (เลือกได้หลายไฟล์)">
+                  <span>+ เพิ่ม M3U</span>
+                  <input
+                    type="file"
+                    id="seriesM3uInput"
+                    accept=".m3u,.m3u8,.txt"
+                    multiple
+                    hidden
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  id="seriesUrlBtn"
+                  class="icon-btn"
+                  title="โหลดเพลย์ลิสต์จาก URL"
+                  aria-label="โหลดเพลย์ลิสต์จาก URL"
+                  aria-expanded="false"
+                  aria-controls="seriesUrlBar"
+                >
+                  <span aria-hidden="true">🌐</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="seriesManageBtn"
+                  class="icon-btn"
+                  title="โหมดจัดการและสำรองข้อมูล"
+                  aria-label="โหมดจัดการและสำรองข้อมูล"
+                  aria-expanded="false"
+                  aria-controls="seriesManageBar"
+                >
+                  <span aria-hidden="true">⚙️</span>
+                </button>
+              </div>
+
+              <!-- แถบโหลด M3U จาก URL (ซ่อนไว้เริ่มต้น) -->
+              <div id="seriesUrlBar" class="collapsible-bar" hidden>
+                <label class="sr-only" for="seriesUrlInput">URL เพลย์ลิสต์ M3U ซีรีส์</label>
+                <input
+                  type="url"
+                  id="seriesUrlInput"
+                  class="glass-input"
+                  placeholder="วางลิงก์ .m3u / .m3u8 ..."
+                  autocomplete="off"
+                />
+                <div class="collapsible-actions">
+                  <button type="button" id="seriesUrlLoadBtn" class="action-btn action-btn-primary">
+                    โหลด
+                  </button>
+                  <button type="button" id="seriesUrlCancelBtn" class="action-btn">
+                    ยกเลิก
+                  </button>
+                </div>
+              </div>
+
+              <!-- แถบโหมดจัดการ: ซ่อนแถบสำรอง M3U และปุ่มล้างทั้งหมด -->
+              <div id="seriesManageBar" class="collapsible-bar manage-bar" hidden>
+                <div class="backup-group">
+                  <span class="manage-label">สำรองข้อมูล M3U</span>
+                  <div class="manage-actions">
+                    <button type="button" id="seriesExportBtn" class="action-btn">
+                      ส่งออกสำรอง
+                    </button>
+                    <label class="action-btn" for="seriesRestoreInput">
+                      <span>กู้คืนไฟล์</span>
+                      <input
+                        type="file"
+                        id="seriesRestoreInput"
+                        accept=".json,.m3u,.m3u8"
+                        hidden
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <button type="button" id="seriesClearAllBtn" class="action-btn action-btn-danger">
+                  ล้างทั้งหมด
+                </button>
+              </div>
+
+              <!-- ช่องค้นหาเรื่อง -->
+              <div class="search-field">
+                <label class="sr-only" for="seriesSearchInput">ค้นหาเรื่อง</label>
+                <input
+                  type="search"
+                  id="seriesSearchInput"
+                  class="glass-input"
+                  placeholder="ค้นหาชื่อซีรีส์..."
+                  autocomplete="off"
+                />
+                <button
+                  type="button"
+                  id="seriesSearchClearBtn"
+                  class="search-clear-btn"
+                  aria-label="ล้างคำค้นหา"
+                  hidden
+                >
+                  ×
+                </button>
+              </div>
+            </header>
+
+            <!-- รายการการ์ดซีรีส์แนวตั้ง -->
+            <div id="seriesShelf" class="series-shelf" role="list" aria-label="รายการซีรีส์">
+              <div id="seriesShelfEmpty" class="empty-state">
+                <p>ยังไม่มีซีรีส์ในคลัง</p>
+                <small>กด "+ เพิ่ม M3U" หรือ "🌐" เพื่อนำเข้าเพลย์ลิสต์</small>
+              </div>
+            </div>
+          </aside>
+
+          <!-- คอลัมน์กลาง (48%): เวทีเล่นวิดีโอ -->
+          <section
+            id="seriesStage"
+            class="series-stage glass-panel"
+            data-col-width="48%"
+            aria-label="เครื่องเล่นซีรีส์"
+          >
+            <!-- แถบบน -->
+            <header id="seriesTopbar" class="stage-topbar">
+              <div class="topbar-left">
+                <button
+                  type="button"
+                  id="toggleLibraryBtn"
+                  class="icon-btn"
+                  title="ย่อ/ขยายแถบคลังซีรีส์"
+                  aria-label="ย่อ/ขยายแถบคลังซีรีส์"
+                  aria-expanded="true"
+                  aria-controls="libraryPanel"
+                >
+                  <span aria-hidden="true">◧</span>
+                </button>
+
+                <div class="now-playing-meta">
+                  <div class="episode-heading-row">
+                    <span id="currentEpisodeNumber" class="episode-number-badge">EP —</span>
+                    <span id="qualityBadge" class="quality-badge">4K HDR</span>
+                  </div>
+                  <h2 id="currentEpisodeTitle" class="current-episode-title">
+                    เลือกซีรีส์และตอนเพื่อเริ่มรับชม
+                  </h2>
+                </div>
+              </div>
+
+              <div class="topbar-right">
+                <button
+                  type="button"
+                  id="cinemaFocusBtn"
+                  class="action-btn cinema-focus-btn"
+                  aria-pressed="false"
+                  title="เปิด/ปิดโหมดโฟกัสโรงภาพยนตร์"
+                >
+                  <span aria-hidden="true">✨</span>
+                  <span>Cinema Focus</span>
+                </button>
+
+                <time id="seriesClock" class="stage-clock" aria-label="เวลาปัจจุบัน">--:--</time>
+              </div>
+            </header>
+
+            <!-- กรอบวิดีโอพร้อมปุ่มควบคุมลอยตัว -->
+            <div id="seriesPlayerFrame" class="video-frame" data-aspect="contain">
+              <video
+                id="seriesVideo"
+                class="video-element"
+                playsinline
+                preload="metadata"
+              ></video>
+
+              <!-- สถานะโหลด / ข้อผิดพลาด -->
+              <div id="seriesVideoOverlay" class="video-overlay" aria-live="polite">
+                <div id="seriesLoading" class="loading-indicator" hidden>กำลังโหลดสตรีม...</div>
+                <div id="seriesErrorBanner" class="error-banner" role="alert" hidden></div>
+              </div>
+
+              <!-- ปุ่มควบคุมลอยตัว -->
+              <div
+                id="seriesFloatingControls"
+                class="floating-controls glass-pill"
+                role="toolbar"
+                aria-label="ปุ่มควบคุมเครื่องเล่นซีรีส์"
+              >
+                <button
+                  type="button"
+                  id="prevEpisodeBtn"
+                  class="ctrl-btn"
+                  title="ตอนก่อนหน้า"
+                  aria-label="ตอนก่อนหน้า"
+                >
+                  ⏮ ก่อนหน้า
+                </button>
+
+                <button
+                  type="button"
+                  id="seriesPlayPauseBtn"
+                  class="ctrl-btn ctrl-btn-primary"
+                  title="เล่น / หยุดชั่วคราว"
+                  aria-label="เล่นหรือหยุดชั่วคราว"
+                >
+                  ▶ เล่น
+                </button>
+
+                <button
+                  type="button"
+                  id="nextEpisodeBtn"
+                  class="ctrl-btn"
+                  title="ตอนถัดไป"
+                  aria-label="ตอนถัดไป"
+                >
+                  ถัดไป ⏭
+                </button>
+
+                <div class="ctrl-group">
+                  <label class="sr-only" for="seriesSpeedSelect">ความเร็วในการเล่น</label>
+                  <select id="seriesSpeedSelect" class="ctrl-select" title="ความเร็วในการเล่น">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                  </select>
+                </div>
+
+                <div class="ctrl-group">
+                  <label class="sr-only" for="seriesAspectSelect">อัตราส่วนภาพ</label>
+                  <select id="seriesAspectSelect" class="ctrl-select" title="อัตราส่วนภาพ">
+                    <option value="contain" selected>พอดีจอ</option>
+                    <option value="cover">เต็มกรอบ</option>
+                    <option value="fill">ยืดเต็ม</option>
+                    <option value="16-9">16:9</option>
+                    <option value="21-9">21:9</option>
+                    <option value="4-3">4:3</option>
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  id="seriesFullscreenBtn"
+                  class="ctrl-btn"
+                  title="เต็มหน้าจอ"
+                  aria-label="เต็มหน้าจอ"
+                >
+                  ⛶ เต็มจอ
+                </button>
+              </div>
+            </div>
+
+            <!-- แถบด้านล่าง: Progress Bar และปุ่มเปิด/ปิด Auto-Next -->
+            <footer id="seriesBottomBar" class="stage-bottom-bar">
+              <div class="progress-wrapper">
+                <span id="seriesCurrentTime" class="time-label">00:00</span>
+
+                <div class="progress-track-wrap">
+                  <div id="seriesBufferedFill" class="progress-buffered" aria-hidden="true"></div>
+                  <div id="seriesPlayedFill" class="progress-played" aria-hidden="true"></div>
+                  <label class="sr-only" for="seriesProgressBar">ตำแหน่งเวลาวิดีโอ</label>
+                  <input
+                    type="range"
+                    id="seriesProgressBar"
+                    class="progress-bar"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    value="0"
+                    aria-label="แถบความคืบหน้าวิดีโอ"
+                  />
+                </div>
+
+                <span id="seriesDuration" class="time-label">00:00</span>
+              </div>
+
+              <div class="bottom-actions">
+                <button
+                  type="button"
+                  id="autoNextBtn"
+                  class="toggle-btn is-active"
+                  role="switch"
+                  aria-checked="true"
+                  title="เล่นตอนถัดไปอัตโนมัติ"
+                >
+                  <span class="toggle-dot" aria-hidden="true"></span>
+                  <span>Auto-Next</span>
+                </button>
+              </div>
+            </footer>
+          </section>
+
+          <!-- คอลัมน์ขวา (30%): โปสเตอร์ปักหมุดและตารางตอน -->
+          <aside
+            id="episodePanel"
+            class="episode-panel glass-panel"
+            data-col-width="30%"
+            aria-label="รายละเอียดซีรีส์และรายการตอน"
+          >
+            <!-- การ์ดโปสเตอร์เรื่องปักหมุดด้านบน -->
+            <article id="pinnedSeriesCard" class="pinned-series-card">
+              <div class="pinned-poster-wrap">
+                <img
+                  id="pinnedPoster"
+                  class="pinned-poster"
+                  alt="โปสเตอร์ซีรีส์ที่เลือก"
+                  hidden
+                />
+                <div id="pinnedPosterFallback" class="pinned-poster-fallback" aria-hidden="true">
+                  🎬
+                </div>
+              </div>
+
+              <div class="pinned-info">
+                <h2 id="pinnedTitle" class="pinned-title">ยังไม่ได้เลือกเรื่อง</h2>
+                <p id="pinnedMeta" class="pinned-meta">เลือกเรื่องจากคลังซีรีส์ด้านซ้าย</p>
+                <div class="pinned-progress">
+                  <div class="pinned-progress-bar">
+                    <span id="pinnedProgressFill" class="pinned-progress-fill"></span>
+                  </div>
+                  <span id="pinnedProgressText" class="pinned-progress-text">0 / 0 ตอน</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- แถบแบ่งช่วงตอน -->
+            <div
+              id="rangeTabs"
+              class="range-tabs"
+              role="tablist"
+              aria-label="ช่วงตอน"
+            ></div>
+
+            <!-- ช่องกระโดดข้ามตอน (รองรับ Ctrl+K) -->
+            <form id="jumpForm" class="jump-bar" autocomplete="off">
+              <label class="sr-only" for="jumpInput">กระโดดข้ามตอน (กด Ctrl+K)</label>
+              <input
+                type="text"
+                id="jumpInput"
+                class="glass-input"
+                placeholder="ไปที่ตอน... (Ctrl+K)"
+                inputmode="numeric"
+                aria-keyshortcuts="Control+K Meta+K"
+              />
+              <kbd class="shortcut-hint" aria-hidden="true">Ctrl+K</kbd>
+              <button type="submit" id="jumpBtn" class="action-btn">ไป</button>
+            </form>
+
+            <!-- ตารางปุ่มเลขตอน 4 คอลัมน์ -->
+            <div
+              id="episodeGrid"
+              class="episode-grid"
+              data-columns="4"
+              role="list"
+              aria-label="รายการตอนทั้งหมด"
+            ></div>
+
+            <!-- คำอธิบายจุดสีสถานะ -->
+            <footer class="episode-legend" aria-label="คำอธิบายสถานะตอน">
+              <span class="legend-item" data-status="playing">
+                <span class="status-dot status-dot-playing" aria-hidden="true"></span>
+                <span>กำลังเล่น</span>
+              </span>
+              <span class="legend-item" data-status="watched">
+                <span class="status-dot status-dot-watched" aria-hidden="true"></span>
+                <span>จบแล้ว</span>
+              </span>
+              <span class="legend-item" data-status="in-progress">
+                <span class="status-dot status-dot-progress" aria-hidden="true"></span>
+                <span>ดูค้างไว้</span>
+              </span>
+            </footer>
+          </aside>
+        </section>
+
+        <!-- =========================================================
+             โหมด Live TV (#tvView) — ซ่อนไว้เป็นค่าเริ่มต้น, Split Screen 2 คอลัมน์
+             ========================================================= -->
+        <section
+          id="tvView"
+          class="view-panel tv-view"
+          role="tabpanel"
+          aria-labelledby="modeTvBtn"
+          hidden
+        >
+          <!-- คอลัมน์ซ้าย: จอวิดีโอถ่ายทอดสด + แท่นโลโก้ 3 มิติ -->
+          <section id="tvStage" class="tv-stage glass-panel" aria-label="จอถ่ายทอดสดทีวี">
+            <header id="tvTopbar" class="stage-topbar">
+              <div class="topbar-left">
+                <span class="live-indicator" aria-label="ถ่ายทอดสด">LIVE</span>
+                <div class="now-playing-meta">
+                  <h2 id="tvCurrentChannel" class="current-episode-title">เลือกช่องทีวีสด</h2>
+                  <span id="tvCurrentGroup" class="tv-current-group">ยังไม่ได้เลือกหมวดหมู่</span>
+                </div>
+              </div>
+
+              <div class="topbar-right">
+                <time id="tvClock" class="stage-clock" aria-label="เวลาปัจจุบัน">--:--</time>
+              </div>
+            </header>
+
+            <!-- จอวิดีโอถ่ายทอดสด -->
+            <div id="tvPlayerFrame" class="video-frame tv-video-frame" data-aspect="contain">
+              <video
+                id="tvVideo"
+                class="video-element"
+                playsinline
+                autoplay
+              ></video>
+
+              <div id="tvVideoOverlay" class="video-overlay" aria-live="polite">
+                <div id="tvLoading" class="loading-indicator" hidden>กำลังเชื่อมต่อสัญญาณสด...</div>
+                <div id="tvErrorBanner" class="error-banner" role="alert" hidden></div>
+              </div>
+
+              <div
+                id="tvFloatingControls"
+                class="floating-controls glass-pill"
+                role="toolbar"
+                aria-label="ปุ่มควบคุมทีวีสด"
+              >
+                <button type="button" id="tvPlayPauseBtn" class="ctrl-btn ctrl-btn-primary">
+                  ▶ เล่น
+                </button>
+                <button type="button" id="tvMuteBtn" class="ctrl-btn" aria-pressed="false">
+                  🔊 เสียง
+                </button>
+                <label class="sr-only" for="tvVolumeSlider">ระดับเสียง</label>
+                <input
+                  type="range"
+                  id="tvVolumeSlider"
+                  class="volume-slider"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value="1"
+                />
+                <button type="button" id="tvAspectBtn" class="ctrl-btn" title="สลับอัตราส่วนภาพ">
+                  พอดีจอ
+                </button>
+                <button type="button" id="tvFullscreenBtn" class="ctrl-btn" title="เต็มหน้าจอ">
+                  ⛶ เต็มจอ
+                </button>
+              </div>
+            </div>
+
+            <!-- แท่นโลโก้ 3 มิติ + ปุ่มสลับสีพื้นหลังโลโก้ 3 แบบ -->
+            <footer
+              id="tvLogoPedestal"
+              class="logo-pedestal glass-surface"
+              data-logo-bg="glass"
+              aria-label="แท่นแสดงโลโก้ช่อง 3 มิติ"
+            >
+              <div class="pedestal-showcase">
+                <div id="tvLogoJewel3D" class="jewel-logo-frame jewel-logo-3d">
+                  <img id="tvChannelLogo" class="jewel-logo-img" alt="โลโก้ช่องทีวี" hidden />
+                  <span id="tvChannelMonogram" class="jewel-logo-fallback" aria-hidden="true">TV</span>
+                </div>
+
+                <div class="pedestal-meta">
+                  <strong id="tvPedestalName" class="pedestal-channel-name">พร้อมรับชม Live TV</strong>
+                  <span id="tvPedestalMeta" class="pedestal-channel-info">
+                    นำเข้าไฟล์ M3U เพื่อแสดงช่องและโลโก้
+                  </span>
+                </div>
+              </div>
+
+              <!-- ปุ่มสลับสีพื้นหลังโลโก้ 3 แบบ -->
+              <div
+                id="tvLogoBgSwitcher"
+                class="logo-bg-switcher"
+                role="group"
+                aria-label="สลับสีพื้นหลังโลโก้"
+              >
+                <button
+                  type="button"
+                  class="bg-swatch-btn"
+                  data-logo-bg-option="dark"
+                  aria-pressed="false"
+                  title="พื้นหลังเข้ม"
+                >
+                  เข้ม
+                </button>
+                <button
+                  type="button"
+                  class="bg-swatch-btn"
+                  data-logo-bg-option="light"
+                  aria-pressed="false"
+                  title="พื้นหลังสว่าง"
+                >
+                  สว่าง
+                </button>
+                <button
+                  type="button"
+                  class="bg-swatch-btn is-active"
+                  data-logo-bg-option="glass"
+                  aria-pressed="true"
+                  title="พื้นหลังแก้วใส"
+                >
+                  แก้วใส
+                </button>
+              </div>
+            </footer>
+          </section>
+
+          <!-- คอลัมน์ขวา: รายการช่องทีวีสด -->
+          <aside id="tvDirectory" class="tv-directory glass-panel" aria-label="รายการช่องทีวีสด">
+            <header class="tv-directory-header">
+              <div class="library-title-row">
+                <h1 class="panel-title">ช่องทีวีสด</h1>
+                <span id="tvChannelCount" class="count-badge" aria-live="polite">0 ช่อง</span>
+              </div>
+
+              <div class="library-actions" role="toolbar" aria-label="นำเข้าเพลย์ลิสต์ทีวีสด">
+                <label class="action-btn action-btn-primary" for="tvM3uInput">
+                  <span>+ นำเข้า M3U ทีวีสด</span>
+                  <input
+                    type="file"
+                    id="tvM3uInput"
+                    accept=".m3u,.m3u8,.txt"
+                    multiple
+                    hidden
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  id="tvUrlBtn"
+                  class="icon-btn"
+                  title="โหลดทีวีสดจาก URL"
+                  aria-label="โหลดทีวีสดจาก URL"
+                  aria-expanded="false"
+                  aria-controls="tvUrlBar"
+                >
+                  <span aria-hidden="true">🌐</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="tvClearBtn"
+                  class="icon-btn"
+                  title="ล้างรายการช่องทีวีสด"
+                  aria-label="ล้างรายการช่องทีวีสด"
+                >
+                  <span aria-hidden="true">🗑️</span>
+                </button>
+              </div>
+
+              <!-- แถบโหลด M3U ทีวีสดจาก URL (ซ่อนไว้เริ่มต้น) -->
+              <div id="tvUrlBar" class="collapsible-bar" hidden>
+                <label class="sr-only" for="tvUrlInput">URL เพลย์ลิสต์ M3U ทีวีสด</label>
+                <input
+                  type="url"
+                  id="tvUrlInput"
+                  class="glass-input"
+                  placeholder="วางลิงก์ .m3u / .m3u8 ทีวีสด..."
+                  autocomplete="off"
+                />
+                <div class="collapsible-actions">
+                  <button type="button" id="tvUrlLoadBtn" class="action-btn action-btn-primary">
+                    โหลด
+                  </button>
+                  <button type="button" id="tvUrlCancelBtn" class="action-btn">
+                    ยกเลิก
+                  </button>
+                </div>
+              </div>
+
+              <!-- ช่องค้นหา -->
+              <div class="search-field">
+                <label class="sr-only" for="tvSearchInput">ค้นหาช่องทีวี</label>
+                <input
+                  type="search"
+                  id="tvSearchInput"
+                  class="glass-input"
+                  placeholder="ค้นหาชื่อช่องทีวี..."
+                  autocomplete="off"
+                />
+                <button
+                  type="button"
+                  id="tvSearchClearBtn"
+                  class="search-clear-btn"
+                  aria-label="ล้างคำค้นหาช่อง"
+                  hidden
+                >
+                  ×
+                </button>
+              </div>
+
+              <!-- แถบหมวดหมู่ group-title -->
+              <div
+                id="tvGroupTabs"
+                class="group-tabs"
+                role="tablist"
+                aria-label="หมวดหมู่ช่องทีวี"
+              >
+                <button
+                  type="button"
+                  class="group-tab is-active"
+                  role="tab"
+                  data-group="all"
+                  aria-selected="true"
+                >
+                  ทั้งหมด
+                </button>
+              </div>
+            </header>
+
+            <!-- รายการช่องทีวีพร้อมกรอบโลโก้ Jewel 3D -->
+            <div id="tvChannelList" class="tv-channel-list" role="list" aria-label="รายการช่องทีวี">
+              <div id="tvChannelEmpty" class="empty-state">
+                <p>ยังไม่มีรายการช่องทีวีสด</p>
+                <small>กด "+ นำเข้า M3U ทีวีสด" หรือ "🌐" เพื่อเพิ่มช่อง</small>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <!-- Templates สำหรับใช้ใน series.js และ tv.js -->
+    <template id="seriesCardTemplate">
+      <button type="button" class="series-card" role="listitem">
+        <span class="series-card-poster-wrap">
+          <img class="series-card-poster" alt="" loading="lazy" />
+          <span class="series-card-fallback" aria-hidden="true">🎬</span>
+        </span>
+        <span class="series-card-body">
+          <strong class="series-card-title"></strong>
+          <span class="series-card-meta"></span>
+        </span>
+      </button>
+    </template>
+
+    <template id="episodeBtnTemplate">
+      <button type="button" class="episode-btn" role="listitem">
+        <span class="episode-btn-dot" aria-hidden="true"></span>
+        <span class="episode-btn-num"></span>
+      </button>
+    </template>
+
+    <template id="tvChannelCardTemplate">
+      <button type="button" class="tv-channel-card" role="listitem">
+        <span class="jewel-logo-frame jewel-logo-3d tv-card-jewel">
+          <img class="jewel-logo-img" alt="" loading="lazy" />
+          <span class="jewel-logo-fallback" aria-hidden="true">TV</span>
+        </span>
+        <span class="tv-card-body">
+          <strong class="tv-card-name"></strong>
+          <span class="tv-card-group"></span>
+        </span>
+      </button>
+    </template>
+
+    <!-- สคริปต์ควบคุมโหมด Live TV และ Series (จะสร้างในขั้นตอนถัดไป) -->
+    <script src="tv.js"></script>
+    <script src="series.js"></script>
+  </body>
+</html>

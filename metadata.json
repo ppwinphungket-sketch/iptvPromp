@@ -1,0 +1,6 @@
+{
+  "name": "Spatial Hybrid IPTV",
+  "description": "Hybrid IPTV web app combining Live TV and Series in a Spatial UI / visionOS 3D Glassmorphism interface.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
